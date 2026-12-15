@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestión familiar · Nanton Hub</title>
+<meta name="description" content="Proyectos, activos, notas de reuniones, clientes y pendientes de la familia, con alertas de calendario.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="gestion.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="gtop">
+    <a href="../">← Nanton Hub</a>
+    <span class="sp"></span>
+    <span class="who" id="whoami"></span>
+    <button class="mini" id="signout" type="button" hidden>Salir</button>
+  </div>
+  <header class="ghead">
+    <h1>Gestión familiar</h1>
+    <p>Proyectos, activos, notas de reuniones, clientes y pendientes, con alertas para el calendario.</p>
+    <span id="status" role="status"></span>
+  </header>
+  <nav class="tabs" id="nav" aria-label="Secciones"></nav>
+  <main id="main"></main>
+</div>
+
+<div id="login" class="login" hidden>
+  <div class="card">
+    <h2>Gestión familiar</h2>
+    <p id="lmsg">Entra con tu cuenta de Google.</p>
+    <button class="btn primary" id="gbtn" type="button">Entrar con Google</button>
+    <button class="btn ghost" id="lout" type="button" hidden>Salir de esta cuenta</button>
+    <p id="lerr" style="color:var(--bad)" hidden></p>
+    <p><a href="../">← Volver a Nanton Hub</a></p>
+  </div>
+</div>
+<div id="modal" hidden></div>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

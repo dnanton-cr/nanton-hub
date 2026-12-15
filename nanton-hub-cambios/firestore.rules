@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function memberDoc() {
+      return get(/databases/$(db)/documents/members/$(request.auth.token.email)).data;
+    }
+    function canEdit(slug) {
+      return signedIn()
+        && exists(/databases/$(db)/documents/members/$(request.auth.token.email))
+        && (memberDoc().admin == true || memberDoc().slug == slug);
+    }
+
+    function isMember() {
+      return signedIn() && exists(/databases/$(db)/documents/members/$(request.auth.token.email));
+    }
+    function isAdmin() {
+      return isMember() && memberDoc().admin == true;
+    }
+
+    // Quién puede editar. Se crea a mano en la consola; desde el sitio no se puede escribir.
+    match /members/{email} {
+      allow read: if signedIn() && request.auth.token.email == email;
+      allow write: if false;
+    }
+
+    // Currículo vigente: lo ve cualquiera, lo edita su dueño o un administrador.
+    match /people/{slug} {
+      allow read: if true;
+      allow create, update: if canEdit(slug);
+      allow delete: if false;
+
+      // PDF vigente: lo descarga cualquiera, lo reemplaza su dueño o un administrador.
+      match /files/{file} {
+        allow read: if true;
+        allow create, update: if canEdit(slug);
+        allow delete: if false;
+      }
+
+      // Historial: solo editores; las versiones nunca se modifican ni se borran.
+      match /versions/{version} {
+        allow read, create: if canEdit(slug);
+        allow update, delete: if false;
+      }
+    }
+
+    // Gestión familiar: proyectos, activos, notas y pendientes los ve y edita cualquier miembro.
+    // Los clientes (datos personales y rentabilidad) solo los administradores.
+    match /{col}/{id} {
+      allow read, write: if col in ['gf_projects', 'gf_assets', 'gf_notes', 'gf_tasks'] && isMember();
+    }
+    match /gf_clients/{id} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
