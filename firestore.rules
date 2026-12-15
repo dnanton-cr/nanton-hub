@@ -14,6 +14,13 @@ service cloud.firestore {
         && (memberDoc().admin == true || memberDoc().slug == slug);
     }
 
+    function isMember() {
+      return signedIn() && exists(/databases/$(db)/documents/members/$(request.auth.token.email));
+    }
+    function isAdmin() {
+      return isMember() && memberDoc().admin == true;
+    }
+
     // Quién puede editar. Se crea a mano en la consola; desde el sitio no se puede escribir.
     match /members/{email} {
       allow read: if signedIn() && request.auth.token.email == email;
@@ -38,6 +45,15 @@ service cloud.firestore {
         allow read, create: if canEdit(slug);
         allow update, delete: if false;
       }
+    }
+
+    // Gestión familiar: proyectos, activos, notas y pendientes los ve y edita cualquier miembro.
+    // Los clientes (datos personales y rentabilidad) solo los administradores.
+    match /{col}/{id} {
+      allow read, write: if col in ['gf_projects', 'gf_assets', 'gf_notes', 'gf_tasks'] && isMember();
+    }
+    match /gf_clients/{id} {
+      allow read, write: if isAdmin();
     }
   }
 }

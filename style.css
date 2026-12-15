@@ -120,6 +120,9 @@ a.t:hover,a.t:focus-visible{transform:translateY(-2px);outline:none;box-shadow:0
 .t.hero p{color:inherit;opacity:.92;font-size:1.1rem;max-width:26rem;margin-top:1rem}
 .t.soon{background:transparent;border:2px dashed var(--dash)}
 .t.soon svg{color:var(--muted)}
+.t.soon{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:1rem;min-height:0;padding:1rem 1.5rem}
+.t.soon h3{font-size:1.1rem;margin:0}
+.t.soon p{margin:0}
 .t.cal{grid-column:span 2;background:var(--sand);color:var(--sand-fg);flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:1.5rem 1.75rem;scroll-margin-top:4.5rem}
 .t.cal svg{color:var(--sand-fg)}
 .t.cal p{color:var(--sand-muted)}

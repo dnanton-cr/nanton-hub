@@ -4,6 +4,7 @@
 //   people/{slug}                 → { current: <currículo>, version: n, updatedAt, updatedBy }   lectura pública
 //   people/{slug}/versions/{id}   → { cv, version, note, createdAt, createdBy }                  solo editores
 //   members/{correo}              → { slug, admin }                                              quién puede editar
+//   gf_projects | gf_assets | gf_notes | gf_tasks | gf_clients  → documentos de Gestión familiar (solo miembros; clientes solo admin)
 import { firebaseConfig, FIREBASE_ENABLED } from "./config.js";
 
 const SDK = "https://www.gstatic.com/firebasejs/10.14.1/";
@@ -122,4 +123,26 @@ export async function downloadPdf(slug, name) {
   a.href = url; a.download = name || "curriculo.pdf";
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// ---- Gestión familiar (colecciones gf_*) ----
+// Una suscripción por colección; devuelve la función para cancelarla.
+export async function gfWatch(col, next, error) {
+  const { fs, db } = await core();
+  return fs.onSnapshot(fs.collection(db, col),
+    (snap) => next(snap.docs.map((d) => ({ id: d.id, ...d.data() })), snap.metadata.fromCache),
+    error);
+}
+
+// Crea (sin id) o reemplaza (con id) un documento de la colección.
+export async function gfSave(col, id, body) {
+  const { fs, db } = await core();
+  const ref = id ? fs.doc(db, col, id) : fs.doc(fs.collection(db, col));
+  await fs.setDoc(ref, body);
+  return ref.id;
+}
+
+export async function gfRemove(col, id) {
+  const { fs, db } = await core();
+  await fs.deleteDoc(fs.doc(db, col, id));
 }
