@@ -19,6 +19,7 @@ Sitio estático (Vercel) con currículos de la familia guardados en Firestore.
 - `members/{correo}`: `{ slug, admin }`. Se crea a mano en la consola de Firebase.
 - `gf_projects`, `gf_assets`, `gf_notes`, `gf_tasks`: Gestión familiar. Un documento por elemento; los ve y edita cualquier miembro.
 - `gf_clients`: clientes con su historial de contactos y negocios. Solo miembros con `admin: true`.
+- `gf_goals`, `gf_tx`, `gf_budget`, `gf_invest`, `gf_liab`: objetivos, movimientos de contabilidad, presupuestos mensuales, inversiones y pasivos de la familia. Solo miembros con `admin: true`. Después de actualizar `firestore.rules`, hay que publicarlas en la consola de Firebase (Firestore, Reglas).
 
 ## Agregar una persona
 1. Copie una carpeta existente y cambie `data-slug` y el título en su `index.html`.

@@ -48,12 +48,13 @@ service cloud.firestore {
     }
 
     // Gestión familiar: proyectos, activos, notas y pendientes los ve y edita cualquier miembro.
-    // Los clientes (datos personales y rentabilidad) solo los administradores.
     match /{col}/{id} {
       allow read, write: if col in ['gf_projects', 'gf_assets', 'gf_notes', 'gf_tasks'] && isMember();
     }
-    match /gf_clients/{id} {
-      allow read, write: if isAdmin();
+    // Clientes y finanzas de la familia (objetivos, movimientos, presupuestos, inversiones y pasivos):
+    // contienen datos personales y financieros, así que solo los administradores.
+    match /{col}/{id} {
+      allow read, write: if col in ['gf_clients', 'gf_goals', 'gf_tx', 'gf_budget', 'gf_invest', 'gf_liab'] && isAdmin();
     }
   }
 }
