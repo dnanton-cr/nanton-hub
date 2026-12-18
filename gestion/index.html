@@ -4,28 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gestión familiar · Nanton Hub</title>
-<meta name="description" content="Proyectos, activos, notas de reuniones, clientes y pendientes de la familia, con alertas de calendario.">
+<meta name="description" content="Proyectos con su rentabilidad, tareas, activos y clientes de la familia, en un tablero compartido.">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="gestion.css">
 </head>
 <body>
-<div class="wrap">
-  <div class="gtop">
-    <a href="../">← Nanton Hub</a>
-    <span class="sp"></span>
-    <span class="who" id="whoami"></span>
-    <button class="mini" id="signout" type="button" hidden>Salir</button>
-  </div>
-  <header class="ghead">
-    <h1>Gestión familiar</h1>
-    <p>Proyectos, activos, notas de reuniones, clientes y pendientes, con alertas para el calendario.</p>
-    <span id="status" role="status"></span>
-  </header>
-  <nav class="tabs" id="nav" aria-label="Secciones"></nav>
-  <main id="main"></main>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#tablero" aria-label="Gestión familiar, inicio">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6 6 16l10 10 10-10zM6 16h20" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="6" r="3.2" fill="var(--accent)"/><circle cx="6" cy="16" r="3.2" fill="var(--brand)"/><circle cx="26" cy="16" r="3.2" fill="var(--brand)"/><circle cx="16" cy="26" r="3.2" fill="var(--brand)"/></svg>
+      <span>Gestión</span>
+    </a>
+    <p class="tag">La familia como empresa: proyectos, tareas, activos y clientes en un solo tablero.</p>
+    <nav id="nav" aria-label="Secciones"></nav>
+    <div class="account">
+      <a class="back" href="../">← Nanton Hub</a>
+      <span class="who" id="whoami"></span>
+      <button class="btn sm" id="signout" type="button" hidden>Salir</button>
+      <span id="status" role="status"></span>
+    </div>
+  </aside>
+  <main>
+    <header class="top">
+      <div><p class="eyebrow">Nanton Hub</p><h1 id="title">Tablero</h1></div>
+    </header>
+    <div id="main"></div>
+  </main>
 </div>
 
 <div id="login" class="login" hidden>
