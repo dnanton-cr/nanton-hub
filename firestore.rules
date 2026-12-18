@@ -2,59 +2,78 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
 
+    // 1. Ayudas de sesión y de rol
     function signedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
     }
-    function memberDoc() {
-      return get(/databases/$(db)/documents/members/$(request.auth.token.email)).data;
-    }
-    function canEdit(slug) {
-      return signedIn()
-        && exists(/databases/$(db)/documents/members/$(request.auth.token.email))
-        && (memberDoc().admin == true || memberDoc().slug == slug);
-    }
-
     function isMember() {
-      return signedIn() && exists(/databases/$(db)/documents/members/$(request.auth.token.email));
+      return signedIn()
+        && exists(/databases/$(db)/documents/members/$(request.auth.token.email));
     }
     function isAdmin() {
-      return isMember() && memberDoc().admin == true;
+      return isMember()
+        && get(/databases/$(db)/documents/members/$(request.auth.token.email)).data.admin == true;
+    }
+    function canEditSlug(slug) {
+      return isMember()
+        && (get(/databases/$(db)/documents/members/$(request.auth.token.email)).data.admin == true
+            || get(/databases/$(db)/documents/members/$(request.auth.token.email)).data.slug == slug);
     }
 
-    // Quién puede editar. Se crea a mano en la consola; desde el sitio no se puede escribir.
+    // 2. Quién es de la familia. Se crea a mano en la consola; desde el sitio no se puede escribir.
     match /members/{email} {
       allow read: if signedIn() && request.auth.token.email == email;
       allow write: if false;
     }
 
-    // Currículo vigente: lo ve cualquiera, lo edita su dueño o un administrador.
+    // 3. Currículos: los ve cualquiera, los edita su dueño o un administrador.
     match /people/{slug} {
       allow read: if true;
-      allow create, update: if canEdit(slug);
+      allow create, update: if canEditSlug(slug);
       allow delete: if false;
 
-      // PDF vigente: lo descarga cualquiera, lo reemplaza su dueño o un administrador.
+      // PDF vigente
       match /files/{file} {
         allow read: if true;
-        allow create, update: if canEdit(slug);
+        allow create, update: if canEditSlug(slug);
         allow delete: if false;
       }
 
       // Historial: solo editores; las versiones nunca se modifican ni se borran.
       match /versions/{version} {
-        allow read, create: if canEdit(slug);
+        allow read, create: if canEditSlug(slug);
         allow update, delete: if false;
       }
     }
 
-    // Gestión familiar: proyectos, activos, notas y pendientes los ve y edita cualquier miembro.
-    match /{col}/{id} {
-      allow read, write: if col in ['gf_projects', 'gf_assets', 'gf_notes', 'gf_tasks'] && isMember();
-    }
-    // Clientes y finanzas de la familia (objetivos, movimientos, presupuestos, inversiones y pasivos):
-    // contienen datos personales y financieros, así que solo los administradores.
-    match /{col}/{id} {
-      allow read, write: if col in ['gf_clients', 'gf_goals', 'gf_tx', 'gf_budget', 'gf_invest', 'gf_liab'] && isAdmin();
+    // 4. Gestión familiar, para cualquier miembro de la familia
+    match /gf_projects/{id} { allow read, write: if isMember(); }
+    match /gf_tasks/{id}    { allow read, write: if isMember(); }
+    match /gf_assets/{id}   { allow read, write: if isMember(); }
+    match /gf_notes/{id}    { allow read, write: if isMember(); }
+
+    // 5. Gestión familiar, solo administradores: clientes (datos personales)
+    //    y finanzas de la familia (objetivos, movimientos, presupuestos, inversiones y pasivos)
+    match /gf_clients/{id}  { allow read, write: if isAdmin(); }
+    match /gf_goals/{id}    { allow read, write: if isAdmin(); }
+    match /gf_tx/{id}       { allow read, write: if isAdmin(); }
+    match /gf_budget/{id}   { allow read, write: if isAdmin(); }
+    match /gf_invest/{id}   { allow read, write: if isAdmin(); }
+    match /gf_liab/{id}     { allow read, write: if isAdmin(); }
+
+    // 6. Colecciones de una versión paralela. Este sitio no las usa; se dejan por si otra app las necesita.
+    match /nanton_hub_projects/{id} { allow read, write: if isMember(); }
+    match /nanton_hub_tasks/{id}    { allow read, write: if isMember(); }
+    match /nanton_hub_assets/{id}   { allow read, write: if isMember(); }
+    match /nanton_hub_meetings/{id} { allow read, write: if isMember(); }
+    match /nanton_hub_alerts/{id}   { allow read, write: if isMember(); }
+    match /nanton_hub_clients/{id}  { allow read, write: if isAdmin(); }
+
+    // 7. Todo lo demás, denegado
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
