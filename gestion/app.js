@@ -1,15 +1,19 @@
 // Gestión familiar. Usa solo las funciones de js/store.js; no habla con Firebase directamente.
 import { FIREBASE_ENABLED } from "../js/config.js";
 import { gfWatch, gfSave, gfRemove, signIn, signOutUser, onUser, getMember } from "../js/store.js";
+// Reuniones: módulo independiente de esta página (js/meetings/). Aquí solo se conecta con los datos de Gestión.
+import { mountMeetings } from "../js/meetings/ui.js";
+import { createStore, firestoreRepo } from "../js/meetings/repo.js";
+import { sortMeetings, cardSummary, titleOf as meetingTitle } from "../js/meetings/model.js";
 
 'use strict';
 
 'use strict';
-var TABS=[['tablero','Tablero'],['objetivos','Objetivos'],['contabilidad','Contabilidad'],['inversiones','Inversiones'],['activos','Activos'],['clientes','Clientes'],['proyectos','Proyectos'],['tareas','Tareas']];
+var TABS=[['tablero','Tablero'],['objetivos','Objetivos'],['contabilidad','Contabilidad'],['inversiones','Inversiones'],['activos','Activos'],['clientes','Clientes'],['proyectos','Proyectos'],['reuniones','Reuniones'],['tareas','Tareas']];
 var ADMIN_TABS={objetivos:1,contabilidad:1,inversiones:1,clientes:1};
 var ALIAS={resumen:'tablero',pendientes:'tareas'};
-var ICONS={tablero:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',objetivos:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',contabilidad:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',inversiones:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',proyectos:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',tareas:'<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',activos:'<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>',clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'};
-var TITLES={tablero:'Resultados de la familia',objetivos:'Objetivos',contabilidad:'Contabilidad',inversiones:'Inversiones',activos:'Activos',clientes:'Clientes y contactos',proyectos:'Proyectos',tareas:'Tareas y alertas'};
+var ICONS={tablero:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',objetivos:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',contabilidad:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',inversiones:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',proyectos:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',tareas:'<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',reuniones:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h5M8 17h8"/>',activos:'<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>',clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>'};
+var TITLES={tablero:'Resultados de la familia',objetivos:'Objetivos',contabilidad:'Contabilidad',inversiones:'Inversiones',activos:'Activos',clientes:'Clientes y contactos',proyectos:'Proyectos',reuniones:'Reuniones',tareas:'Tareas y alertas'};
 function tabLabel(t){return t[0]==='activos'&&isAdmin?'Activos y pasivos':t[1]}
 function titleOf(t){return t==='activos'&&isAdmin?'Activos y pasivos':TITLES[t]}
 var COLS={projects:[],assets:[],clients:[],tasks:[],goals:[],tx:[],invest:[],liab:[],budget:[]};
@@ -19,6 +23,10 @@ var PREFIX='gf_';
 var F={taskProj:'',taskState:'open',taskWho:'',clientQ:'',clientType:'',assetCat:'',projState:'',month:''};
 var openSet=new Set(), loaded={}, myName='';
 try{myName=localStorage.getItem('gf_name')||''}catch(x){}
+/* Reuniones: una sola suscripción para toda la página (colección gf_meetings) */
+var meetStore=createStore(firestoreRepo({gfWatch:gfWatch,gfSave:gfSave,gfRemove:gfRemove},PREFIX+'meetings'));
+var meet={api:null,root:null,pending:null};
+function meetCount(pid){return meetStore.list().filter(function(m){return m.projectIds.indexOf(pid)>=0}).length}
 var STATES=['Idea','Planeado','En ejecución','Pausado','Completado'];
 var CATS=['Vehículo','Casa','Inmueble','Lote','Negocio','Efectivo y cuentas','Bicicleta','Electrodoméstico','Otro'];
 var INCAT=['Salario','Negocio','Alquiler','Inversiones','Otros ingresos'];
@@ -233,7 +241,9 @@ function vTablero(){
   var runc='<div class="card"><h2>Proyectos en ejecución</h2>'+(run.length?'<div class="list-r">'+run.map(function(p){var n=openTasksOf(p.id).length;return '<div class="lrow col"><div class="split"><span>'+e(p.title)+'</span><span class="note">'+(+p.progress||0)+'%</span></div><div class="bar"><i style="width:'+(+p.progress||0)+'%"></i></div><small>'+e([p.owner||'Sin responsable',n+' tarea'+(n===1?'':'s')+' abierta'+(n===1?'':'s'),p.targetDate?'Meta: '+fmtDate(p.targetDate):''].filter(Boolean).join(' · '))+'</small></div>'}).join('')+'</div>':'<p class="note">Cambia el estado de un proyecto a «En ejecución» para verlo aquí.</p>')+'</div>';
   var pr=S.projects.filter(function(p){return projR(p).has}).sort(function(a,b){return projR(b).res-projR(a).res});
   var rent='<section class="sec"><h2>Rentabilidad de los proyectos</h2><div class="card">'+(pr.length?'<div class="list-r">'+pr.map(function(p){var r=projR(p);return '<div class="lrow"><div>'+e(p.title)+'<small>'+e(p.status||'')+' · Inversión '+e(money(r.inv,r.cur))+' · Ingresos '+e(money(r.inc,r.cur))+(r.val?' · Valor actual '+e(money(r.val,r.cur)):'')+'</small></div><span class="n '+(r.res>=0?'pos':'neg')+'">'+e(sgn(r.res,r.cur))+(r.roi==null?'':' <small class="inl">'+Math.round(r.roi*100)+'%</small>')+'</span></div>'}).join('')+'</div>':'<p class="note">Anota la inversión, los ingresos y el valor actual en cada proyecto (botón Editar) para ver su rentabilidad.</p>')+'<p class="note" style="margin-top:8px">Resultado = ingresos + valor actual − inversión.</p></div></section>';
-  return kpis+fin+'<section class="grid two">'+attn+runc+'</section>'+rent;
+  var ms=sortMeetings(meetStore.list()).slice(0,3);
+  var recent='<section class="sec"><h2>Reuniones recientes</h2><div class="card">'+(ms.length?'<div class="list-r">'+ms.map(function(m){var s=cardSummary(m,110);return '<div class="lrow"><div><button type="button" class="linkish" data-act="meet-open" data-id="'+e(m.id)+'">'+e(meetingTitle(m))+'</button><small>'+e(fmtDate(m.date)+(s?' · '+s:''))+'</small></div></div>'}).join('')+'</div>':'<p class="note">Todavía no hay reuniones anotadas. Regístralas en la sección Reuniones, vinculadas a un proyecto.</p>')+'</div></section>';
+  return kpis+fin+'<section class="grid two">'+attn+runc+'</section>'+recent+rent;
 }
 
 function vProyectos(){
@@ -249,7 +259,8 @@ function vProyectos(){
       (p.notes?'<p class="meta" style="margin:8px 0 0">'+e(p.notes)+'</p>':'')+
       '<div class="bar" title="Avance"><i style="width:'+(+p.progress||0)+'%"></i></div><div class="meta"><span>Avance '+(+p.progress||0)+'%</span></div>'+
       (r.has?'<div class="nums"><span>Inversión: <b>'+e(money(r.inv,r.cur))+'</b></span><span>Ingresos: <b>'+e(money(r.inc,r.cur))+'</b></span>'+(r.val?'<span>Valor actual: <b>'+e(money(r.val,r.cur))+'</b></span>':'')+'<span>Resultado: <b class="'+(r.res>=0?'pos':'neg')+'">'+e(sgn(r.res,r.cur))+'</b>'+(r.roi==null?'':' ('+Math.round(r.roi*100)+'%)')+'</span></div>':'')+
-      '<div class="actions"><button class="mini" data-act="proj-tasks" data-id="'+e(p.id)+'">'+open+' tarea'+(open===1?'':'s')+' abierta'+(open===1?'':'s')+'</button><button class="mini" data-act="new" data-col="tasks" data-proj="'+e(p.id)+'">+ Tarea</button></div></article>'}).join('')+'</div>';
+      '<div class="actions"><button class="mini" data-act="proj-tasks" data-id="'+e(p.id)+'">'+open+' tarea'+(open===1?'':'s')+' abierta'+(open===1?'':'s')+'</button><button class="mini" data-act="new" data-col="tasks" data-proj="'+e(p.id)+'">+ Tarea</button>'+
+      '<button class="mini" data-act="proj-meetings" data-id="'+e(p.id)+'">'+meetCount(p.id)+(meetCount(p.id)===1?' reunión':' reuniones')+'</button><button class="mini" data-act="proj-new-meeting" data-id="'+e(p.id)+'">+ Reunión</button></div></article>'}).join('')+'</div>';
 }
 
 function taskRow(t){
@@ -474,7 +485,24 @@ async function seedFaminanzas(){
   toast('Proyecto Faminanzas creado con '+SEED_TASKS.length+' tareas');
 }
 
+/* Reuniones: el módulo dibuja todo su contenido; aquí solo se monta y se desmonta */
+function meetCtx(){return {store:meetStore,
+  projects:function(){return S.projects.map(function(p){return {id:p.id,title:p.title}})},
+  people:whoList,me:function(){return myName},canWrite:function(){return canWrite},toast:toast}}
+function unmountMeetings(){if(meet.api){meet.api.destroy();meet.api=null;meet.root=null}}
+function paintMeetings(){
+  var main=$('#main');
+  if(meet.api&&meet.root&&main.contains(meet.root)){meet.api.refresh();return}
+  unmountMeetings();
+  main.innerHTML='<div id="mt-root"></div>';
+  meet.root=$('#mt-root');meet.api=mountMeetings(meet.root,meetCtx());
+  var p=meet.pending;meet.pending=null;
+  if(p){if(p.open)meet.api.open(p.open);else if(p.create)meet.api.create(p.create);else if(p.filter)meet.api.filter(p.filter)}
+}
+meetStore.subscribe(function(){if((tab==='proyectos'||tab==='tablero')&&$('#modal').hidden&&started)paint(true)});
+
 var VIEWS={
+  reuniones:{tool:function(){return ''},list:function(){return ''}},
   tablero:{tool:function(){return ''},list:vTablero},
   objetivos:{tool:function(){return '<span class="sp"></span>'+newBtn('goals','Objetivo')},list:vObjetivos},
   contabilidad:{tool:function(){return '<select data-filter="month" aria-label="Mes">'+selOpts(monthsList().map(function(m){return [m,monthName(m)]}),F.month||curMonth)+'</select><span class="sp"></span><button class="btn" data-act="new" data-col="budget">+ Presupuesto</button>'+newBtn('tx','Movimiento')},list:vContabilidad},
@@ -495,12 +523,16 @@ function paintNav(){
 }
 function paint(full){
   paintNav();$('#title').textContent=titleOf(tab)||'';document.title=(titleOf(tab)||'Gestión')+' · Gestión familiar';
+  if(tab==='reuniones'){paintMeetings();return}
+  unmountMeetings();
   var v=VIEWS[tab],main=$('#main');
   if(full||!$('#list')){main.innerHTML=(v.tool()?'<div class="toolbar">'+v.tool()+'</div>':'')+'<div id="list"></div>'+datalist()+catlist()}
   else{var dlst=$('#who');if(dlst)dlst.outerHTML=datalist()}
   $('#list').innerHTML=v.list();
 }
-function go(t){tab=t;try{history.replaceState(null,'','#'+t)}catch(x){location.hash=t}paint(true);window.scrollTo(0,0)}
+function go(t){
+  if(t==='reuniones'&&tab==='reuniones'&&meet.api){meet.api.home();return}   // pulsar de nuevo «Reuniones» vuelve a la lista
+  tab=t;try{history.replaceState(null,'','#'+t)}catch(x){location.hash=t}paint(true);window.scrollTo(0,0)}
 
 /* ---------- Events ---------- */
 document.addEventListener('toggle',function(ev){var d=ev.target;if(d.tagName==='DETAILS'&&d.dataset.oid){d.open?openSet.add(d.dataset.oid):openSet.delete(d.dataset.oid)}},true);
@@ -522,6 +554,9 @@ document.addEventListener('click',async function(ev){
   else if(a==='cur'){DISP=d.v==='USD'?'USD':'CRC';try{localStorage.setItem('gf_disp',DISP)}catch(x){}paint(true)}
   else if(a==='rate'){var r=prompt('Tipo de cambio: colones por cada dólar',RATE),nr=parseFloat(String(r||'').replace(',','.'));if(nr>0){RATE=nr;try{localStorage.setItem('gf_rate',String(nr))}catch(x){}paint(true)}}
   else if(a==='proj-tasks'){F.taskProj=d.id;F.taskState='open';F.taskWho='';go('tareas')}
+  else if(a==='proj-meetings'){meet.pending={filter:{proj:d.id}};go('reuniones')}
+  else if(a==='proj-new-meeting'){if(!requireWrite())return;meet.pending={create:{projectIds:[d.id]}};go('reuniones')}
+  else if(a==='meet-open'){meet.pending={open:d.id};go('reuniones')}
 });
 function requireWrite(){if(!canWrite){toast('Tu acceso es de solo lectura. Pide permiso de colaborador.');return false}return true}
 
@@ -537,12 +572,13 @@ function showLogin(msg,err,showBtn,showOut){
   var le=$('#lerr');le.hidden=!err;le.textContent=err||'';
   $('#gbtn').hidden=!showBtn;$('#lout').hidden=!showOut;
 }
-function stopData(){unsubs.forEach(function(u){try{u()}catch(x){}});unsubs=[];started=false;Object.keys(COLS).forEach(function(c){S[c]=[]});loaded={};isAdmin=false}
+function stopData(){unmountMeetings();meetStore.stop();unsubs.forEach(function(u){try{u()}catch(x){}});unsubs=[];started=false;Object.keys(COLS).forEach(function(c){S[c]=[]});loaded={};isAdmin=false}
 function startData(user,member){
   if(started)return;started=true;isAdmin=member.admin===true;
   $('#login').hidden=true;
   $('#whoami').textContent=user.email||'';$('#signout').hidden=false;
   if(!isAdmin&&ADMIN_TABS[tab])tab='tablero';
+  meetStore.start();
   paint(true);
   var timer=setTimeout(function(){if(Object.keys(loaded).length<colNames().length)$('#status').textContent='No se alcanzó la base de datos todavía. Los datos pueden estar desactualizados.'},10000);
   colNames().forEach(function(c){
